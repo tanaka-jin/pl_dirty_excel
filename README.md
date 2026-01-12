@@ -13,7 +13,7 @@ pip install git+https://github.com/tanaka-jin/pl_dirty_excel.git
 ## Usage
 
 ```python
-from pl_dirty_excel import pl_dirty_excel
+from pl_dirty_excel import read_dirty_excel
 import pandas as pd
 
 # Read the excel file
