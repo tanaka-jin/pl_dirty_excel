@@ -179,3 +179,18 @@ def test_longer_output(write_table: Callable[..., Path]) -> None:
         "value": [1, 2],
     })
     assert result.equals(expected)
+
+def test_null_strings(write_table: Callable[..., Path]) -> None:
+    """Test reading a simple Excel file with a single-row header."""
+    path = write_table(
+        rows=[
+            ["name", "age"],
+            ["Alice", "30"],
+            ["Bob", "-"],
+        ],
+    )
+
+    result = read_dirty_excel(path, null_candidate_strings=["-"])
+    expected = pl.DataFrame({"name": ["Alice", "Bob"], "age": [30, None]})
+
+    assert result.equals(expected)

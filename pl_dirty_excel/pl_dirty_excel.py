@@ -79,6 +79,7 @@ def read_dirty_excel(
     header_rows: int | Sequence[int] | Dict[int, str] = 1,
     to_longer: bool = False,
     sep: str = "__",
+    null_candidate_strings: list[str] = None,
 ) -> pl.DataFrame:
     """
     Loads an Excel worksheet and returns a Polars DataFrame after cleaning.
@@ -101,6 +102,7 @@ def read_dirty_excel(
         to_longer: Whether to pivot the table to a longer format based on multi-row
             headers. Defaults to False.
         sep: The separator to join multi-row headers. Defaults to "__".
+        null_candidate_strings: strings treated as null when converted to numbers
 
     Returns:
         A Polars DataFrame containing the cleaned data.
@@ -114,7 +116,7 @@ def read_dirty_excel(
     if to_longer:
         df = _pivot_longer(df, header_rows, sep=sep)
 
-    df = _cast_int_else_float(df)
+    df = _cast_int_else_float(df, null_candidates=null_candidate_strings)
 
     return df
 
@@ -271,7 +273,7 @@ def _clean_header(
     return headers
 
 
-def _cast_int_else_float(df: pl.DataFrame) -> pl.DataFrame:
+def _cast_int_else_float(df: pl.DataFrame, null_candidates: list[str] = None) -> pl.DataFrame:
     """
     Casts columns to integer or float if possible.
 
@@ -283,6 +285,7 @@ def _cast_int_else_float(df: pl.DataFrame) -> pl.DataFrame:
 
     Args:
         df: The input Polars DataFrame.
+        as_null_strings: strings replaced as null when converted to number
 
     Returns:
         A Polars DataFrame with columns cast to integer or float where possible.
@@ -291,16 +294,20 @@ def _cast_int_else_float(df: pl.DataFrame) -> pl.DataFrame:
 
     for c in df.columns:
         raw = pl.col(c)
+        if null_candidates:
+            s = raw.replace({v: None for v in null_candidates})
+        else:
+            s = raw
 
-        i = raw.cast(pl.Int64, strict=False)
-        int_ok = df.select((raw.is_null() | i.is_not_null()).all()).item()
+        i = s.cast(pl.Int64, strict=False)
+        int_ok = df.select((s.is_null() | i.is_not_null()).all()).item()
 
         if int_ok:
             exprs.append(i.alias(c))
             continue
 
         f = raw.cast(pl.Float64, strict=False)
-        float_ok = df.select((raw.is_null() | f.is_not_null()).all()).item()
+        float_ok = df.select((s.is_null() | f.is_not_null()).all()).item()
 
         if float_ok:
             exprs.append(f.alias(c))
